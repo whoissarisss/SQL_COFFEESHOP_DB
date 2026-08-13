@@ -1,0 +1,189 @@
+/* =============================================================================
+   terminal.css — Terminal SQL interactiva 🍦
+   Misma terminal funcional de siempre, pero con el editor sobre crema suave
+   y resaltado de sintaxis en tonos pastel en vez de neón de editor oscuro.
+   ============================================================================= */
+
+.terminal-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 40;
+  background: var(--bg-panel);
+  border-top: 2px solid var(--border);
+  box-shadow: 0 -8px 24px rgba(255, 143, 179, 0.14);
+}
+
+.terminal-dock__handle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 16px;
+  cursor: pointer;
+  user-select: none;
+}
+.terminal-dock__title {
+  y: var(--font-display);
+  font-weight: 600;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.terminal-dock__title .dot {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: var(--accent-danger);
+  display: inline-block;
+  transition: background 0.3s ease;
+}
+
+.terminal-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  background: var(--border);
+  max-height: 46vh;
+  overflow: hidden;
+}
+.terminal-dock.collapsed .terminal-body { display: none; }
+
+@media (max-width: 900px) {
+  .terminal-body { grid-template-columns: 1fr; max-height: 60vh; overflow-y: auto; }
+}
+
+.terminal-editor-pane, .terminal-result-pane {
+  background: var(--bg-panel);
+  display: flex;
+  flex-direction: column;
+  min-height: 220px;
+}
+
+.terminal-pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-soft);
+  y: var(--font-display);
+  font-size: 0.72rem;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.CodeMirror {
+  flex: 1;
+  height: auto !important;
+  min-height: 160px;
+  y: var(--font-mono) !important;
+  font-size: 0.88rem;
+  background: var(--bg-panel) !important;
+  color: var(--text) !important;
+}
+.CodeMirror-gutters { background: var(--bg-panel) !important; border-right: 1px solid var(--border-soft) !important; }
+.CodeMirror-cursor { border-left: 2px solid var(--accent-key) !important; }
+.cm-keyword { color: #d9558a !important; font-weight: 700; }
+.cm-string { color: #3f8f63 !important; }
+.cm-builtin, .cm-def { color: #2b8ab0 !important; }
+.cm-comment { color: var(--text-faint) !important; font-style: italic; }
+.cm-number { color: #9163d6 !important; }
+
+.terminal-actions {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.terminal-result-pane .result-content {
+  flex: 1;
+  overflow: auto;
+  padding: 10px 12px;
+}
+
+.result-table {
+  width: 100%;
+  border-collapse: collapse;
+  y: var(--font-mono);
+  font-size: 0.8rem;
+}
+.result-table th {
+  text-align: left;
+  color: #2b8ab0;
+  border-bottom: 2px solid var(--border);
+  padding: 6px 10px;
+  position: sticky;
+  top: 0;
+  background: var(--bg-panel);
+}
+.result-table td {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text);
+  white-space: nowrap;
+}
+.result-table tr:hover td { background: var(--bg-hover); }
+
+.result-meta {
+  y: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  padding: 6px 12px 0;
+}
+.result-error {
+  color: #d95d5d;
+  y: var(--font-mono);
+  font-size: 0.82rem;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+}
+
+
+/* ==========================================================================
+   MODO OSCURO — TERMINAL SQL
+   La terminal conserva la apariencia clara original en modo claro y adopta
+   los mismos colores del tema oscuro del resto de la aplicación.
+   ========================================================================== */
+
+:root[data-theme="dark"] .terminal-editor-pane,
+:root[data-theme="dark"] .terminal-result-pane,
+:root[data-theme="dark"] .CodeMirror,
+:root[data-theme="dark"] .CodeMirror-gutters {
+  background: var(--bg-panel) !important;
+  color: var(--text) !important;
+}
+
+:root[data-theme="dark"] .CodeMirror-gutters {
+  border-right-color: var(--border-soft) !important;
+}
+
+:root[data-theme="dark"] .CodeMirror-cursor {
+  border-left-color: var(--accent-key) !important;
+}
+
+:root[data-theme="dark"] .cm-keyword {
+  color: var(--accent-key) !important;
+}
+
+:root[data-theme="dark"] .cm-string {
+  color: var(--accent-string) !important;
+}
+
+:root[data-theme="dark"] .cm-builtin,
+:root[data-theme="dark"] .cm-def {
+  color: var(--accent-func) !important;
+}
+
+:root[data-theme="dark"] .cm-number {
+  color: var(--accent-purple) !important;
+}
+
+:root[data-theme="dark"] .result-table th {
+  background: var(--bg-elevated) !important;
+  color: var(--accent-func);
+}
+
+:root[data-theme="dark"] .result-table td {
+  color: var(--text);
+  border-bottom-color: var(--border-soft);
+}

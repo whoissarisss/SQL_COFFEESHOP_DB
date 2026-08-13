@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cozy Café SQL ☕ — Aprende una tacita a la vez</title>
+
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/terminal.css">
+
+<!-- CodeMirror (editor de código para la terminal SQL) -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
+
+<!-- sql.js: SQLite compilado a WebAssembly, corre 100% en el navegador -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+</head>
+<body>
+
+<div id="boot-overlay" role="status" aria-live="polite" style="position:fixed;inset:0;background:var(--bg);color:var(--text-dim);display:flex;align-items:center;justify-content:center;z-index:999;font-family:'Nunito',sans-serif;font-weight:700;text-align:center;padding:24px;">
+  ☕ Preparando la cafetería…
+</div>
+
+<div class="save-toast" id="save-toast" role="status" aria-live="polite"></div>
+
+<header class="app-header">
+  <div class="app-header__brand">
+    <div class="app-header__logo"><span class="kw">Cozy</span> <span class="dim">Café SQL</span></div>
+    <div class="app-header__tagline">aprende SQL, una tacita a la vez ✨</div>
+  </div>
+
+  <!-- Elemento firma: mini mapa de esquema animado (clientes → pedidos → detalle_pedido → productos) -->
+  <svg class="schema-map" width="360" height="46" viewBox="0 0 360 46">
+    <rect class="node-rect" x="0" y="10" width="80" height="26" rx="4"></rect>
+    <text x="40" y="27" text-anchor="middle">clientes</text>
+    <rect class="node-rect" x="100" y="10" width="76" height="26" rx="4"></rect>
+    <text x="138" y="27" text-anchor="middle">pedidos</text>
+    <rect class="node-rect" x="196" y="10" width="96" height="26" rx="4"></rect>
+    <text x="244" y="27" text-anchor="middle">detalle</text>
+    <rect class="node-rect" x="312" y="10" width="48" height="26" rx="4"></rect>
+    <text x="336" y="27" text-anchor="middle">prod.</text>
+    <path class="link" d="M80,23 L100,23"></path>
+    <path class="link" d="M176,23 L196,23"></path>
+    <path class="link" d="M292,23 L312,23"></path>
+  </svg>
+
+  <div class="app-header__stats">
+    <div class="theme-control" title="Cambiar entre modo claro y oscuro">
+      <span id="theme-icon">☀️</span>
+      <label class="switch"><input id="theme-toggle" type="checkbox" role="switch" aria-label="Activar modo oscuro"><span class="switch__track"><span class="switch__thumb"></span></span></label>
+      <span>🌙</span>
+    </div>
+    <span class="xp-badge" id="xp-badge">🫘 0 gramos</span>
+    <button class="btn btn-sm" id="btn-change-name">🌷 Mi perfil</button>
+    <button class="btn btn-sm btn-danger" id="btn-reset-progress">Reiniciar progreso</button>
+  </div>
+</header>
+
+<div class="app-shell">
+  <!-- ============================== SIDEBAR ============================== -->
+  <aside class="sidebar">
+    <div class="sidebar__title">☕ Tu cafetería</div>
+    <div class="welcome-mini"><span class="welcome-mini__cup">☕</span><div><strong id="sidebar-welcome">Tu mesa te espera</strong><small>Cozy Café SQL</small></div></div>
+    <div id="sidebar-levels"></div>
+
+    <div class="sidebar__progress">
+      <div class="sidebar__progress-label">
+        <span>Progreso</span>
+        <span id="sidebar-progress-label">0%</span>
+      </div>
+      <div class="progress-bar"><div class="progress-bar__fill" id="sidebar-progress-fill" style="width:0%"></div></div>
+    </div>
+
+    <nav class="sidebar__nav" id="sidebar-nav"></nav>
+  </aside>
+
+  <!-- ============================== MAIN ============================== -->
+  <main class="main">
+    <section class="welcome-card" aria-live="polite">
+      <div>
+        <span class="eyebrow">☕ MESA RESERVADA</span>
+        <h1 id="welcome-greeting">¡Bienvenido a Cozy Café!</h1>
+        <p id="welcome-subtitle">Aprende SQL, una tacita a la vez.</p>
+      </div>
+      <button class="btn btn-primary" id="btn-change-name-welcome">Cambiar nombre</button>
+    </section>
+
+    <section class="view active" id="view-course"></section>
+
+    <section class="view" id="view-dictionary">
+      <div class="level-header"><span class="icon">📖</span><h1>Diccionario SQL</h1></div>
+      <p class="level-subtitle">Busca cualquier comando visto en el curso.</p>
+      <input type="text" class="dict-search" id="dict-search" aria-label="Buscar comando SQL" placeholder="Buscar comando… ej: JOIN, WHERE, GROUP BY">
+      <div id="dict-results"></div>
+    </section>
+
+    <section class="view" id="view-explainer">
+      <div class="level-header"><span class="icon">🧭</span><h1>Explicador de consultas</h1></div>
+      <p class="level-subtitle">Pega una consulta SQL y te explicamos qué hace cláusula por cláusula.</p>
+      <div class="lesson-card">
+        <textarea class="explainer-input" id="explainer-input" placeholder="SELECT barrio, COUNT(*) FROM clientes GROUP BY barrio ORDER BY COUNT(*) DESC;"></textarea>
+        <div class="mt-16"><button class="btn btn-primary" id="btn-explain">Explicar consulta</button></div>
+        <div class="explainer-steps" id="explainer-steps"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-exec-order">
+      <div class="level-header"><span class="icon">🧮</span><h1>Orden lógico de ejecución</h1></div>
+      <p class="level-subtitle">El orden en que ESCRIBES una consulta no es el orden en que SQL la PROCESA internamente.</p>
+      <div class="lesson-card">
+        <div class="exec-order">
+          <div class="exec-order__step">FROM</div><div class="exec-order__arrow">↓</div>
+          <div class="exec-order__step">JOIN</div><div class="exec-order__arrow">↓</div>
+          <div class="exec-order__step">WHERE</div><div class="exec-order__arrow">↓</div>
+          <div class="exec-order__step">GROUP BY</div><div class="exec-order__arrow">↓</div>
+          <div class="exec-order__step">HAVING</div><div class="exec-order__arrow">↓</div>
+          <div class="exec-order__step">SELECT</div><div class="exec-order__arrow">↓</div>
+          <div class="exec-order__step">DISTINCT</div><div class="exec-order__arrow">↓</div>
+          <div class="exec-order__step">ORDER BY</div><div class="exec-order__arrow">↓</div>
+          <div class="exec-order__step">LIMIT</div>
+        </div>
+        <p class="text-dim">Por eso no puedes usar un alias definido en SELECT dentro de un WHERE: cuando WHERE se ejecuta, SELECT todavía no existe. Y por eso HAVING sí puede usar funciones de agregación, pero WHERE no: HAVING se ejecuta después de GROUP BY.</p>
+      </div>
+    </section>
+
+    <section class="view" id="view-schema">
+      <div class="level-header"><span class="icon">🗄️</span><h1>Panel de base de datos</h1></div>
+      <p class="level-subtitle">Explora las tablas disponibles y algunos registros de ejemplo.</p>
+      <div class="schema-tables" id="schema-tabs"></div>
+      <div class="lesson-card" id="schema-preview"></div>
+    </section>
+
+    <section class="view" id="view-challenge">
+      <div class="level-header"><span class="icon">🧠</span><h1>Modo Desafío</h1></div>
+      <p class="level-subtitle">Ejercicios aleatorios contra el reloj.</p>
+      <div class="challenge-panel">
+        <div class="difficulty-select">
+          <button class="diff-btn diff-facil active" data-diff="">🎲 Aleatorio</button>
+          <button class="diff-btn diff-facil" data-diff="facil">🟢 Fácil</button>
+          <button class="diff-btn diff-intermedio" data-diff="intermedio">🟡 Intermedio</button>
+          <button class="diff-btn diff-dificil" data-diff="dificil">🔴 Difícil</button>
+          <button class="diff-btn diff-experto" data-diff="experto">🟣 Experto</button>
+        </div>
+        <button class="btn btn-primary" id="btn-new-challenge">🧠 Nuevo desafío</button>
+
+        <div id="challenge-active" style="display:none; margin-top:20px;">
+          <div class="flex-row" style="justify-content:space-between;">
+            <span class="dict-entry__term" id="challenge-difficulty-tag"></span>
+            <span class="challenge-timer" id="challenge-timer"></span>
+          </div>
+          <p id="challenge-prompt" style="font-size:1.02rem; margin-top:10px;"></p>
+          <textarea class="explainer-input" id="challenge-input" rows="5" placeholder="Escribe tu consulta aquí..."></textarea>
+          <div class="mt-16"><button class="btn btn-primary" id="btn-challenge-check">Comprobar</button></div>
+          <div class="challenge-result" id="challenge-result" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-practices"></section>
+
+  </main>
+</div>
+
+<!-- ============================== TERMINAL SQL ============================== -->
+<div class="terminal-dock" id="terminal-dock">
+  <div class="terminal-dock__handle" id="terminal-handle" role="button" tabindex="0" aria-expanded="true" aria-controls="terminal-body">
+    <span class="terminal-dock__title"><span class="dot"></span> Cocina SQL</span>
+    <span class="text-dim" style="font-size:0.75rem;">▲ / ▼</span>
+  </div>
+  <div class="terminal-body" id="terminal-body">
+    <div class="terminal-editor-pane">
+      <div class="terminal-pane-header">👩‍🍳 Cocina</div>
+      <div id="cm-container" style="flex:1; display:flex; flex-direction:column;"></div>
+      <div class="terminal-actions">
+        <button class="btn btn-primary btn-sm" id="btn-run">☕ Preparar</button>
+        <button class="btn btn-sm" id="btn-clear">Limpiar</button>
+        <button class="btn btn-sm" id="btn-reset-db" title="Vuelve a generar la base de datos desde cero (no afecta tu progreso)">🔄 Reiniciar cafetería</button>
+      </div>
+    </div>
+    <div class="terminal-result-pane">
+      <div class="terminal-pane-header">
+        🧾 Ticket de resultados
+        <span class="result-meta" id="result-meta" style="padding:0;"></span>
+      </div>
+      <div class="result-content" id="result-content" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== PERSONALIZACIÓN ============================== -->
+<div class="modal" id="name-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="name-modal-title">
+  <div class="modal__card">
+    <div class="modal__icon">☕</div>
+    <span class="eyebrow">BIENVENIDA A LA CASA</span>
+    <h2 id="name-modal-title">¿Cómo te llamas? 🌷</h2>
+    <p>Queremos preparar tu mesa con tu nombre. Solo te lo preguntaremos la primera vez.</p>
+    <label for="name-input">Tu nombre</label>
+    <input id="name-input" class="name-input" maxlength="31" autocomplete="given-name" placeholder="Escribe tu nombre…">
+    <div class="form-error" id="name-error"></div>
+    <div class="modal__actions">
+      <button class="btn" id="btn-cancel-name">Ahora no</button>
+      <button class="btn btn-primary" id="btn-save-name">Entrar al café ☕</button>
+    </div>
+  </div>
+</div>
+
+<section class="profile-drawer" id="profile-drawer" aria-hidden="true"></section>
+
+<script src="js/database.js"></script>
+<script src="js/lessons.js"></script>
+<script src="js/exercises.js"></script>
+<script src="js/progress.js"></script>
+<script src="js/cozy.js"></script>
+<script src="js/sql-explainer.js"></script>
+<script src="js/challenge.js"></script>
+<script src="js/app.js"></script>
+
+<!-- =========================================================
+     MODAL FINAL — LOGRO COMPLETADO ☕🌸
+     ========================================================= -->
+<div id="completionModal" class="completion-modal" aria-hidden="true">
+
+  <div class="completion-modal__overlay"></div>
+
+  <div class="completion-modal__card">
+    <div class="completion-confetti" aria-hidden="true"></div>
+
+    <button
+      class="completion-modal__close"
+      id="completionClose"
+      type="button"
+      aria-label="Cerrar"
+    >
+      ×
+    </button>
+
+    <div class="completion-modal__decor completion-modal__decor--one">
+      ✨
+    </div>
+
+    <div class="completion-modal__decor completion-modal__decor--two">
+      🌸
+    </div>
+
+    <div class="completion-modal__cup">
+      ☕
+    </div>
+
+    <div class="completion-modal__steam">
+      ♡　♡　♡
+    </div>
+
+    <span class="completion-modal__eyebrow">
+      ✨ PEQUEÑO LOGRO DESBLOQUEADO ✨
+    </span>
+
+    <h2 id="completionTitle">
+      ¡Lo lograste!
+    </h2>
+
+    <p id="completionMessage">
+      Completaste todos los ejercicios de SQL.
+    </p>
+
+    <div class="completion-modal__dedication">
+      <span>♡</span>
+
+      <p>
+        Cada ejercicio fue un pequeño paso,
+        y mira todo lo que lograste construir.
+        Gracias por no rendirte y seguir aprendiendo.
+      </p>
+
+      <span>♡</span>
+    </div>
+
+    <div class="completion-modal__sql">
+      <code>
+        SELECT * FROM logros
+        WHERE estudiante = 'TÚ';
+      </code>
+
+      <span>
+        ☕ 1 logro encontrado: ¡Aprendiste SQL!
+      </span>
+    </div>
+
+    <button
+      id="completionContinue"
+      class="btn btn-primary completion-modal__button"
+      type="button"
+    >
+      ☕ Seguir explorando
+    </button>
+
+    <p class="completion-modal__footer">
+      hecho con mucho cariño ♡
+    </p>
+
+  </div>
+</div>
+</body>
+</html>
