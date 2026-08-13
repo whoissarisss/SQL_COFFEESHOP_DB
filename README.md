@@ -282,19 +282,6 @@ También puedes utilizar Live Server desde VS Code durante el desarrollo.
               ▼
         🌷 Siguiente
 
-💕 Filosofía
-
-Aprender programación no tiene por qué sentirse frío, complicado o aburrido.
-
-Las bases de datos pueden parecer intimidantes al principio, pero trabajar con algo cotidiano como una cafetería hace que los conceptos se sientan más cercanos.
-
-"¿Qué significa esto?" 😭
-          ↓
-"Ahhh..." 👀
-          ↓
-"Creo que entendí." 🌷
-          ↓
-"LO HICE FUNCIONAR." ✨
 
 <div align="center">
 
